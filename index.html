@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>LIFF: 3 Buttons</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body{font-family:sans-serif;padding:16px}
+    button{padding:10px 14px;border-radius:10px;border:1px solid #ddd;margin:8px 8px 0 0;cursor:pointer}
+    .row{margin:12px 0}
+    .warn{color:#b54708;font-size:12px}
+  </style>
+</head>
+<body>
+  <h1>Demo LINE LIFF: 3 Links</h1>
+
+ <button id="btn1" type="button">⚡เคส 6, ⚡เคส 8</button>
+<button id="btn3" type="button">⚡เคส 11 ไปหน้า promotion</button>
+<button id="btn4" type="button">⚡เคส 11 ไปหน้า find-dealer</button>
+
+<script>
+  const LIFF_ID = "2008364073-z0BXD2Wv";
+
+  // ฟังก์ชันประกอบ URL ให้ถูกต้องเสมอ
+  function buildUrl(base, params = {}) {
+    const u = new URL(base);
+    const sp = u.searchParams;
+    Object.entries(params).forEach(([k, v]) => {
+      if (v != null && v !== "") sp.set(k, v);
+    });
+    u.search = sp.toString();
+    return u.toString();
+  }
+
+  const LINK_1 = "https://mmthmdrive.com/services/app/check_login";
+  const LINK_2 = "https://mmthmdrive.com/services/app/check_login";
+
+  // <-- แก้ให้เป็น & แทน ?, และให้ประกอบด้วยฟังก์ชัน
+  const LINK_3 = buildUrl("https://mmthmdrive.com/services/app/home/promotion", {
+    accessToken: "12345",
+    phoneNumber: "0814572475",
+  });
+  const LINK_4 = buildUrl("https://mmthmdrive.com/services/app/home/find-dealer", {
+    accessToken: "12345",
+    phoneNumber: "0814572475",
+  });
+
+  function openSmart(url) {
+    // ถ้าไม่อยากให้มี “ยืนยันออกนอกแอป” ให้ใช้ external:false
+    // แต่ถ้าต้องการออกเบราว์เซอร์จริง ๆ ให้คง external:true และยอมรับว่าจะมีการกดยืนยันอีกที
+    if (window.liff && liff.isInClient()) {
+      liff.openWindow({ url, external: false }); // เปลี่ยนเป็น true ถ้าต้องการเด้งออก
+    } else {
+      // นอก LINE ก็ไปเลย
+      window.location.href = url;
+    }
+  }
+
+  async function main() {
+    try { await liff.init({ liffId: LIFF_ID }); } catch(e) { console.warn(e); }
+
+    // ป้องกันการกดซ้ำตอนกำลังเปิดลิงก์ (กันอาการดับเบิลคลิกจากรีไดเรกต์)
+    const once = (el, handler) => {
+      let busy = false;
+      el.addEventListener("click", async () => {
+        if (busy) return;
+        busy = true;
+        el.disabled = true;
+        try { await handler(); } finally {
+          // ถ้าต้องการล็อกไม่ให้กดรัว ๆ คง disabled ไว้ 1–2 วินาที
+          setTimeout(() => { el.disabled = false; busy = false; }, 1500);
+        }
+      });
+    };
+
+    once(document.getElementById("btn1"), () => openSmart(LINK_1));
+    // btn2 ใช้ LINK_2 ถ้ามี
+    once(document.getElementById("btn3"), () => openSmart(LINK_3));
+    once(document.getElementById("btn4"), () => openSmart(LINK_4));
+  }
+  main();
+</script>
+
+</body>
+</html>

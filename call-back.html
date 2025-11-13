@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Callback Params</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body{font-family:system-ui, sans-serif; padding:16px; line-height:1.5}
+    .row{margin:10px 0}
+    code, pre{background:#f6f6f6; border:1px solid #e5e5e5; padding:10px; border-radius:8px; display:block; overflow:auto}
+    .label{font-weight:600}
+  </style>
+</head>
+<body>
+  <h1>Test Call Back</h1>
+
+  <div class="row">
+    <div class="label">Full URL</div>
+    <code id="fullUrl"></code>
+  </div>
+
+  <div class="row">
+    <div class="label">access token</div>
+    <pre id="secret">(empty)</pre>
+  </div>
+
+  <div class="row">
+    <div class="label">phoneNumber</div>
+    <pre id="phone">(empty)</pre>
+  </div>
+
+<script>
+  function paramsFrom(str){
+    const out = {};
+    if(!str) return out;
+    const usp = new URLSearchParams(str.replace(/^[?#]/,''));
+    usp.forEach((v,k)=> out[k]=v);
+    return out;
+  }
+
+  function decodeDeep(s){
+    if(typeof s !== 'string') return s;
+    let prev = s, cur = s;
+    for(let i=0;i<5;i++){
+      try{
+        cur = decodeURIComponent(prev);
+        if(cur === prev) break;
+        prev = cur;
+      }catch{ break; }
+    }
+    return cur;
+  }
+
+  // แก้กรณีมี '?' หลายตัวให้เป็น '&' หลังตัวแรก
+  function normalizeSearch(raw){
+    if(!raw) return '';
+    const cleaned = raw.replace(/^\?+/, '');
+    return '?' + cleaned.replace(/\?/g, '&');
+  }
+
+  // รวม params จาก search + hash + liff.state (ถ้ามี)
+  function collectParams(){
+    const normalizedSearch = normalizeSearch(location.search);
+    const fromSearch = paramsFrom(normalizedSearch);
+    const fromHash = paramsFrom(location.hash);
+
+    let fromState = {};
+    const stateRaw = fromSearch['liff.state'] || fromHash['liff.state'];
+    if(stateRaw){
+      const decoded = decodeDeep(stateRaw).replace(/^\?+/, '');
+      const innerNormalized = decoded.replace(/\?/g, '&');
+      fromState = paramsFrom(innerNormalized);
+      const state2 = fromState['liff.state'];
+      if(state2){
+        const decoded2 = decodeDeep(state2).replace(/^\?+/, '').replace(/\?/g,'&');
+        Object.assign(fromState, paramsFrom(decoded2));
+      }
+    }
+
+    const merged = Object.assign({}, fromState, fromHash, fromSearch);
+    Object.keys(merged).forEach(k => { merged[k] = decodeDeep(merged[k]); });
+    return merged;
+  }
+
+  function extractValues(){
+    const p = collectParams();
+
+    // พยายามดึง secretKey:
+    // 1) ถ้ามาเป็นพารามิเตอร์ตรง ๆ
+    let secretKey = p.lineLiffSecretKey || p.secret || '';
+
+    // 2) ถ้าไม่มี และ accessToken มีรูปแบบ "token|secret" ให้ดึงเฉพาะ secret
+    const accessTokenRaw = p.accessToken || '';
+    if(!secretKey && accessTokenRaw.includes('|')){
+      const parts = accessTokenRaw.split('|');
+      // parts[0] = token (ไม่ใช้/ไม่แสดง), parts[1] = secret
+      secretKey = parts[1] || '';
+    }
+
+    // phoneNumber
+    const phoneNumber = p.phoneNumber || p.phone || '';
+
+    return { secretKey, phoneNumber };
+  }
+
+  document.getElementById('fullUrl').textContent = location.href;
+
+  const { secretKey, phoneNumber } = extractValues();
+  document.getElementById('secret').textContent = secretKey   || '(empty)';
+  document.getElementById('phone').textContent  = phoneNumber || '(empty)';
+</script>
+</body>
+</html>
